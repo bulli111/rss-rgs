@@ -1,0 +1,50 @@
+import requests
+from bs4 import BeautifulSoup
+from feedgen.feed import FeedGenerator
+
+# --- CONFIG ---
+USERNAME = "rag_eliteyt"
+MAX_VIDEOS = 5
+RSS_FILENAME = "tiktok_feed.xml"
+
+# TikTok perfil público
+URL = f"https://www.tiktok.com/@{USERNAME}"
+
+headers = {
+    "User-Agent": "Mozilla/5.0"
+}
+
+# Obtener HTML de la página
+response = requests.get(URL, headers=headers)
+html = response.text
+
+# Parsear HTML para encontrar datos de vídeos
+soup = BeautifulSoup(html, "html.parser")
+scripts = soup.find_all("script", {"id": "SIGI_STATE"})  # TikTok guarda datos en JSON en este script
+
+if not scripts:
+    print("No se encontraron vídeos, asegúrate de que el perfil es público")
+    exit()
+
+import json
+
+data = json.loads(scripts[0].string)
+items = list(data["ItemModule"].values())
+
+# Ordenar por fecha y coger los últimos MAX_VIDEOS
+items_sorted = sorted(items, key=lambda x: x["createTime"], reverse=True)[:MAX_VIDEOS]
+
+# Crear RSS
+fg = FeedGenerator()
+fg.title(f"TikToks de {USERNAME}")
+fg.link(href=f"https://www.tiktok.com/@{USERNAME}")
+fg.description(f"Últimos {MAX_VIDEOS} vídeos de TikTok de {USERNAME}")
+
+for vid in items_sorted:
+    fe = fg.add_entry()
+    fe.title(vid["desc"])
+    fe.link(href=f"https://www.tiktok.com/@{USERNAME}/video/{vid['id']}")
+
+# Guardar RSS
+fg.rss_file(RSS_FILENAME)
+print(f"RSS generado: {RSS_FILENAME}")
